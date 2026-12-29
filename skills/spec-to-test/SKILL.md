@@ -1,7 +1,7 @@
 ---
 name: spec-to-test
-description: Translates a feature spec (read via gh from GitHub, or from a local file) into test cases and then into a Playwright implementation plan that follows the testware's ARCHITECTURE.md, with a human checkpoint between phases. Use when asked to generate, plan or update tests from a spec.
-argument-hint: <github tree|blob url> | <owner>/<repo> <path>[@ref] | <local/path.md>  [--update]  [--only-cases]
+description: Translates a feature spec (local file or folder) into test cases and then into an implementation plan, for any language and test framework, that follows the testware's ARCHITECTURE.md, with a human checkpoint between phases. Use when asked to generate, plan or update tests from a spec.
+argument-hint: <path/to/spec.md | path/to/spec-folder>  [--update]  [--only-cases]
 hooks:
   PreToolUse:
     - matcher: "Read|Grep|Glob|Bash|Write|Edit"
@@ -25,14 +25,20 @@ Arguments: `$ARGUMENTS`
 
 ## 0. Setup
 
-1. **Testware.** The current directory must be the root of a Playwright testware (`playwright.config.*`). If it isn't, stop and ask for the path. Note whether `ARCHITECTURE.md` exists at the root (just `ls`; its content is read in phase 2).
-2. **Spec.** Interpret the reference in the arguments. With no arguments, ask which spec to use. Read [`references/reading-specs.md`](references/reading-specs.md) **before** any `gh` call: it has the token check and the only allowed call forms.
+1. **Testware.** The current directory must be the root of the project that holds the tests, in any stack. Identify the language, test framework and HTTP client from the dependency manifest and test config (`package.json`, `pyproject.toml`, `pom.xml`, `build.gradle*`, `*.csproj`, `go.mod`, `Gemfile`, `composer.json`...), and tell the user what you identified. If this isn't a test project, stop and ask for the path. If there is no test framework yet, or more than one fits, ask which to use: never pick a stack for the user. Note whether `ARCHITECTURE.md` exists at the root (just `ls`; its content is read in phase 2).
+2. **Spec.** Interpret the reference in the arguments. With no arguments, ask which spec to use. Read [`references/reading-specs.md`](references/reading-specs.md) and follow it. The spec must be available locally.
 3. **Indicated mode.** `--update`, or phrases like "the spec changed", "change request", indicate `update`; otherwise, `create`. It's only a hint: phase 2 confirms the mode by comparing against existing tests. Keep **verbatim** any user text describing the change.
 4. **Working directory.** `<slug>` = last segment of the spec path, in kebab-case, without accents and without `.md`. Files go in `.test-generation/<slug>/`.
    - `.test-generation/` stays **out of git** on its own: when creating the folder, write `.test-generation/.gitignore` with the content `*`. This ignores the whole folder without changing any versioned file.
    - If `.test-generation/<slug>/` already exists, ask whether to resume (and from which phase) or start over. A directory from a previous spec version is renamed with the version suffix (`<slug>@1.0.0`), never deleted.
 
-**Done when:** the spec is read and the indicated mode and directory are defined.
+**Done when:** the stack is identified, the spec is read, and the indicated mode and directory are defined.
+
+## Index of the generated files
+
+Every generated `.md` has an `## Index` right after its header, linking to each section with a relative anchor. The anchor is the heading in lowercase, with punctuation removed (accents, `-` and `_` stay) and each space turned into `-`. Don't collapse repeated hyphens: `## TRF-01 — Creates a transfer` becomes `#trf-01--creates-a-transfer`. A repeated heading gets `-1`, `-2`...
+
+The index lists only headings that exist in the file. Whenever a heading is added, renamed or removed, including after checkpoint adjustments, update the index in the same edit.
 
 ## Phase 1 — Spec → test cases
 
@@ -73,7 +79,9 @@ Reply with the paths of both files and the prompt to implement in a new session:
 
 ```text
 Implement .test-generation/<slug>/02-plan.md following ARCHITECTURE.md.
-When done, run the typecheck and `npx playwright test <spec> --list`, and ask before running the tests.
+When done, run <static check command> and <list tests command>, and ask before running the tests.
 ```
 
-Commits, PRs and writes via `gh` are left to the user.
+Replace the placeholders with the commands from the "Validation" section of `ARCHITECTURE.md`. Leave out any command the stack doesn't have.
+
+Commits, pushes and PRs are left to the user.
