@@ -25,9 +25,9 @@ Read `ARCHITECTURE.md` at the testware root. It defines the layers (where types,
 
 **Without `ARCHITECTURE.md`** (and with the draft authorized at checkpoint 1), build a draft. This is done once per testware, and its reads don't count against the budget:
 
-1. Fill in [`../templates/ARCHITECTURE.md`](../templates/ARCHITECTURE.md) with what the repo shows: `ls` of the top-level folders, `playwright.config.*`, `package.json`, the config, the HTTP client, 1 service with its interface, 1 model, 1 schema, the base fixture and 1 spec.
+1. Fill in [`../templates/ARCHITECTURE.md`](../templates/ARCHITECTURE.md) with what the repo shows: `ls` of the top-level folders, the dependency manifest, the test framework config, the project config, the HTTP client, 1 service with its interface, 1 model, 1 schema, the base fixture (or equivalent setup) and 1 test spec. Use the names and idioms of the testware's own stack, and remove layers it doesn't have.
 2. Mark each rule as **[current]** (the code already does it) or **[proposed]** (a new convention the cases require, e.g. ID in the title). Divergences between code and rule go in with `file:line`.
-3. Check the approved cases against the infrastructure: whatever they need to verify that the testware can't (HTTP status not exposed by the client, call without a token, no typecheck) becomes an open item with options and a recommendation, at the end of the draft.
+3. Check the approved cases against the infrastructure: whatever they need to verify that the testware can't (HTTP status not exposed by the client, unauthenticated call, no static check) becomes an open item with options and a recommendation, at the end of the draft.
 4. Write it to `.test-generation/ARCHITECTURE.draft.md` and **stop**: show the summary and the open items and ask for decisions.
 5. With approval, write the final `ARCHITECTURE.md` at the root (without the open items section) and go on to step 2. Decisions that require changing the infrastructure go into the plan as layer **0. Prerequisites**.
 
@@ -36,11 +36,15 @@ Read `ARCHITECTURE.md` at the testware root. It defines the layers (where types,
 Run it with the domain and route from `01-test-cases.md` (and the infrastructure pieces `ARCHITECTURE.md` mentions, in `--also`):
 
 ```bash
-node "<skill base directory, given when it was loaded>/scripts/discover.mjs" <domain> <route-fragment> [--also <file>]... [--budget N]
-# e.g.: node .../discover.mjs job /api/Job --also core/HttpClient.ts --also tests/baseTest.ts
+node "<skill base directory, given when it was loaded>/scripts/discover.mjs" <domain> <route-fragment> [--also <file>]... [--budget N] [--ext <extension>]... [--test-pattern <regex>]
+# e.g.: node .../discover.mjs job /api/Job --also <http client file> --also <base fixture file>
 ```
 
-The output lists, with `file:line`: the routes in production code, the skeleton (exports, methods with signatures, type fields) of each file that mentions the terms, and the titles of the tests that mention them. From it, note **only what the cases use**: the interface/service method that calls the route (or that it's missing), the body/response/enum types and the schema, the config key, the fixture and the domain helpers. Open a file only when the decision depends on its body, not its signature.
+It recognizes JS/TS, Python, Java, Kotlin, Groovy, Scala, C#, Go, Ruby, PHP, Rust, Swift, Dart, Elixir, Robot Framework and Gherkin by file extension. For another language, pass `--ext`. If the tests don't follow the language's usual naming, pass `--test-pattern` with a regex on the path. The skeleton is approximate: when a file comes out empty, use a targeted grep.
+
+The script needs Node, whatever the testware's stack. **Without Node**, do the same discovery with `grep -rn` for the domain and the route, and keep to 15 reads on your own: the hook doesn't run either.
+
+The output lists, with `file:line`: the routes in production code, the skeleton (declarations, methods with signatures, type fields) of each file that mentions the terms, the titles of the tests that mention them, and the names of contract and collection files (JSON, YAML, proto...). From it, note **only what the cases use**: the interface/service method that calls the route (or that it's missing), the body/response/enum types and the schema, the config key, the fixture and the domain helpers. Open a file only when the decision depends on its body, not its signature.
 
 If `ARCHITECTURE.md` points to an index command of the testware's own, run it too.
 
@@ -79,16 +83,33 @@ For each precondition, action and assertion of the cases to create or change: **
 
 - **Config:** a new environment value (URL, test data ID, credential) gets a key in the testware's config and goes into each environment's `.env`. Remember that a new required key breaks environments without it.
 - **Contract:** a new or changed response changes the type **and** the schema together, consistent with each other. A shared type lists the affected operations.
-- **Execution:** decide whether the spec needs `serial` mode (shared state), `test.setTimeout` (async) and dedicated test data per test, and how to avoid residual state that affects other specs.
+- **Execution:** decide whether the spec must run serially (shared state), needs its own timeout (async) and dedicated test data per test, using the test framework's mechanism for each, and how to avoid residual state that affects other specs.
 
 ## `02-plan.md` format
+
+The index follows the rules in `SKILL.md` ("Index of the generated files"): one line per layer, and no line for a section that was left out.
 
 ```markdown
 # <Feature> — Implementation plan
 
 - Cases: ./01-test-cases.md (source <...>, spec version <x.y.z>)
 - Mode: create | update (reason, if it differs from the indicated one)
+- Stack: <language, test framework, HTTP client>
 - Test spec: <path> (create | change; version in header: <old> → <new>)
+
+## Index
+- [Reconciliation](#reconciliation)
+- [Orphan tests](#orphan-tests)
+- [Blocked cases re-evaluated](#blocked-cases-re-evaluated)
+- [References to imitate](#references-to-imitate)
+- [Reuse matrix](#reuse-matrix)
+- [Changes by layer](#changes-by-layer)
+  - [1. <Layer>](#1-<layer-slug>)
+- [Impacted specs](#impacted-specs)
+- [Environment variables](#environment-variables)
+- [Out of scope](#out-of-scope)
+- [Risks and open items](#risks-and-open-items)
+- [Decisions](#decisions)
 
 ## Reconciliation
 | Case | Status | Existing test | What changes |
@@ -105,8 +126,8 @@ For each precondition, action and assertion of the cases to create or change: **
 ## Reuse matrix
 | Case | Step | Reuse | Extend | Create |
 
-## Changes by layer (implementation order)
-One section per layer, in the order ARCHITECTURE.md defines (0. infrastructure prerequisites, if any → types and schemas → services → config → fixtures → helpers → specs). Each item is **[create]** or **[change]**; for a [change], the snippet (`file:line`) and the before/after. In the test spec section: header, `describe` structure, `serial`/timeout and, per case, `ID: title` → fixture, steps, helpers and assertions.
+## Changes by layer
+In implementation order, one `### <n>. <Layer>` section per layer, following the order ARCHITECTURE.md defines (0. infrastructure prerequisites, if any → types and schemas → services → config → fixtures → helpers → specs). Each item is **[create]** or **[change]**; for a [change], the snippet (`file:line`) and the before/after. In the test spec section: header, grouping structure, serial execution/timeout and, per case, `ID: title` → fixture, steps, helpers and assertions.
 
 ## Impacted specs
 - <file>: uses <changed name>

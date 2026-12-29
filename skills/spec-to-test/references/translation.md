@@ -27,16 +27,26 @@ Apply those that fit the spec's format:
 
 ## `01-test-cases.md` format
 
+The index follows the rules in `SKILL.md` ("Index of the generated files"): one line per case, and no line for an optional section that was left out.
+
 3-letter ID prefix derived from the feature (`TRF`, `HLD`), numbered `XXX-01`, `XXX-02`...
 
 ```markdown
 # <Feature> — Test cases
 
-- Source: <owner>/<repo>/<path>@<sha> | local:<path>
+- Source: <path>[@<commit>]
 - Spec version: <latest version in the history, or "unversioned">
 - Operation: <METHOD> <route>   (one line per operation, if more than one)
 - Prefix: <XXX>
 - Indicated mode: create | update
+
+## Index
+- [Spec history](#spec-history)
+- [Change context](#change-context)
+- [Summary](#summary)
+- Cases
+  - [XXX-01 — <title>](#xxx-01--<title-slug>)
+- [Open questions](#open-questions)
 
 ## Spec history
 (versioning table copied from the spec, if present)

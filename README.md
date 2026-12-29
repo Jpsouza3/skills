@@ -4,7 +4,7 @@ Claude Code skills. Each folder in `skills/` is a complete, self-contained skill
 
 | Skill | What it does |
 |-------|--------------|
-| [spec-to-test](skills/spec-to-test/) | Feature spec → test cases → Playwright implementation plan, with human checkpoints |
+| [spec-to-test](skills/spec-to-test/) | Feature spec → test cases → implementation plan for any test stack, with human checkpoints |
 
 ## Installation
 
